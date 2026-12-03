@@ -16,6 +16,11 @@ export function sceneColors(el) {
     lumber: read('--lp-3d-lumber', '#d6cfb9'),
     osb: read('--lp-3d-osb', '#8f8c76'),
     steel: read('--lp-3d-steel', '#4c5450'),
+    concrete: read('--lp-3d-concrete', '#78807e'),
+    footing: read('--lp-3d-footing', '#5d6563'),
+    frame: read('--lp-3d-frame', '#27302f'),
+    glass: read('--lp-3d-glass', '#6f8fa0'),
+    door: read('--lp-3d-door', '#a68967'),
     pt: read('--lp-3d-pt', '#7d8f6a'),
     zip: read('--lp-3d-zip', '#4f7a4a'),
     zipFoam: read('--lp-3d-zip-foam', '#cfd3c8'),
@@ -51,7 +56,8 @@ export function wallGeometry(THREE, framed, colors) {
   const cSteel = new THREE.Color(colors.steel);
   const cPt = new THREE.Color(colors.pt);
   const cZip = new THREE.Color(colors.zip); const cFoam = new THREE.Color(colors.zipFoam); const cTape = new THREE.Color(colors.tape);
-  const BASE = { osb: cOsb, steel: cSteel, zip: cZip, zipfoam: cFoam, tape: cTape };
+  const cFrame = new THREE.Color(colors.frame); const cGlass = new THREE.Color(colors.glass); const cDoor = new THREE.Color(colors.door);
+  const BASE = { osb: cOsb, steel: cSteel, zip: cZip, zipfoam: cFoam, tape: cTape, frame: cFrame, glass: cGlass, door: cDoor };
   const ox = framed.length / 2; const oz = framed.depth / 2;
   const tmp = new THREE.Color();
   // an outline [[x, y], ...] (inches) extruded d along z: a cut stringer, a gable sheet
@@ -75,8 +81,10 @@ export function wallGeometry(THREE, framed, colors) {
   };
   framed.members.forEach((m, i) => {
     const base = BASE[m.kind] || cLumber;
-    // a little variation between boards, none on steel, foam or tape
-    const v = ['steel', 'tape', 'zipfoam'].includes(m.kind) ? 0 : (hash(i) - 0.5) * (m.kind === 'osb' || m.kind === 'zip' ? 0.05 : 0.1);
+    // a little variation between boards, none on steel, foam, tape, frames or glass
+    const v = ['steel', 'tape', 'zipfoam', 'frame', 'glass'].includes(m.kind)
+      ? 0
+      : (hash(i) - 0.5) * (m.kind === 'osb' || m.kind === 'zip' || m.kind === 'door' ? 0.04 : 0.1);
     tmp.copy(base).offsetHSL(0, 0, v);
     if (m.kind === 'header') tmp.offsetHSL(0, -0.03, -0.05);
     if (m.note === 'PT') tmp.lerp(cPt, 0.45);           // pressure treated: a greener cast

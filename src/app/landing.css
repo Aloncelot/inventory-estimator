@@ -31,6 +31,11 @@
   --lp-3d-lumber: #d8d0b8;
   --lp-3d-osb: #8f8b74;
   --lp-3d-steel: #4c5450;
+  --lp-3d-concrete: #78807e;    /* poured concrete foundation slab */
+  --lp-3d-footing: #5d6563;     /* concrete footing ledge */
+  --lp-3d-frame: #27302f;       /* exterior window & door frames/casing */
+  --lp-3d-glass: #6f8fa0;       /* exterior insulated window glass */
+  --lp-3d-door: #a68967;        /* stained wood exterior door leaf */
   --lp-3d-grain: #e4ead9;
   --lp-3d-spark: #f3e6c4;
   --lp-3d-grid: #26322c;

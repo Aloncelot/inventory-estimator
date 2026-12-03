@@ -1,23 +1,36 @@
 // src/components/landing/HouseAssembly.jsx
-// "From the plans to the jobsite": a house goes up on its own, panel by
-// panel (deck, 8' exterior wall panels one at a time, partitions, gables,
-// trusses, then OSB sheet by sheet on the walls, gables and roof) while the
-// five steps of a job light up. Finished, it stands for
-// 10 seconds, comes apart into grains and starts again. It runs only while
-// the section is on screen. The steps are an ordinary list: without script,
-// or with reduced motion, the finished house and every step are simply there.
+// "From the plans to the jobsite": a house goes up on its own, beginning with
+// the grey concrete foundation (cimentación) materializing smoothly from
+// particles, followed in order by exterior wall panels, interior wall panels,
+// walls sheathing, gables, gables sheathing, trusses, roof sheathing, and
+// exterior windows and exterior doors. Finished, it stands, dissolves into
+// rising grains, fades out, and reforms out of particles again with no jump.
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { loadThree } from '@/lib/three';
-import { sceneColors, wallGeometry, floorGrid, addLights, colorize, mergeAt, sampleSurface, erosionUniforms, solidMaterial, grainsMaterial, grainsGeometry } from './wallScene';
+import {
+  sceneColors,
+  wallGeometry,
+  floorGrid,
+  addLights,
+  colorize,
+  mergeAt,
+  sampleSurface,
+  erosionUniforms,
+  solidMaterial,
+  grainsMaterial,
+  grainsGeometry,
+} from './wallScene';
 import { housePieces, stepFor } from './house';
 
-const BUILD_S = 18;         // the house going up
-const HOLD_S = 10;          // standing, finished
-const GONE_S = 1.6;          // coming apart into grains
-const FADE_S = 1.4;          // the grains rising and fading
-const CYCLE = BUILD_S + HOLD_S + GONE_S + FADE_S;
+const FORM_S = 2.4;         // particles fading in & coalescing into the grey concrete foundation
+const BUILD_S = 19.6;       // walls, sheathing, gables, trusses, roof, windows & doors
+const HOLD_S = 9.0;         // standing, finished
+const GONE_S = 1.7;         // coming apart into grains
+const FADE_S = 1.5;         // the grains rising and fading before the next particle reform
+const TOTAL_BUILD_S = FORM_S + BUILD_S;
+const CYCLE = TOTAL_BUILD_S + HOLD_S + GONE_S + FADE_S;
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const ease = (t) => t * t * (3 - 2 * t);
@@ -30,7 +43,8 @@ export default function HouseAssembly({ steps }) {
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    const section = sectionRef.current; const canvas = canvasRef.current;
+    const section = sectionRef.current;
+    const canvas = canvasRef.current;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     let disposed = false;
     let cleanup = () => {};
@@ -60,7 +74,7 @@ export default function HouseAssembly({ steps }) {
 
       // ---- the pieces ------------------------------------------------------
       const { pieces, deck } = housePieces();
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 });
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.02 });
       const cache = new Map();
       const geometryOf = (p) => {
         const key = p.framed || (p.box ? `box:${p.box.join(',')}` : `poly:${JSON.stringify(p.poly)}`);
@@ -69,7 +83,6 @@ export default function HouseAssembly({ steps }) {
         if (p.framed) g = wallGeometry(THREE, p.framed, colors);
         else if (p.box) g = colorize(THREE, new THREE.BoxGeometry(...p.box), colors.osb);
         else {
-          // a sheet cut to the gable's rake, extruded to 7/16"
           const shape = new THREE.Shape(p.poly.map(([x, y]) => new THREE.Vector2(x, y)));
           g = colorize(THREE, new THREE.ExtrudeGeometry(shape, { depth: 7 / 16 / 12, bevelEnabled: false }), colors.osb);
         }
@@ -82,9 +95,39 @@ export default function HouseAssembly({ steps }) {
         scene.add(m);
         return { p, m };
       });
-      const deckGeo = colorize(THREE, new THREE.BoxGeometry(deck.w, deck.h, deck.d), colors.osb);
-      const deckMesh = new THREE.Mesh(deckGeo, mat);
-      scene.add(deckMesh);
+
+      // ---- grey concrete foundation (footing + slab) -----------------------
+      const footH = deck.h * 0.32;
+      const slabH = deck.h - footH;
+      const footRaw = colorize(THREE, new THREE.BoxGeometry(deck.w + 0.65, footH, deck.d + 0.65), colors.footing);
+      const slabRaw = colorize(THREE, new THREE.BoxGeometry(deck.w, slabH, deck.d), colors.concrete);
+      const deckGeo = mergeAt(THREE, [
+        { geometry: footRaw, matrix: new THREE.Matrix4().makeTranslation(0, footH / 2, 0) },
+        { geometry: slabRaw, matrix: new THREE.Matrix4().makeTranslation(0, footH + slabH / 2, 0) },
+      ]);
+      footRaw.dispose();
+      slabRaw.dispose();
+
+      // Foundation materializes out of particles at the start of every cycle
+      const deckShared = erosionUniforms(THREE, (deck.w + 0.65) / 2 + 0.4);
+      deckShared.uRadius.value = 0.001;
+      deckShared.uBuilt.value = 0;
+      const deckSolid = new THREE.Mesh(deckGeo, solidMaterial(THREE, deckShared));
+      scene.add(deckSolid);
+
+      const DECK_COUNT = small ? 5500 : 11000;
+      const deckSmp = sampleSurface(deckGeo, DECK_COUNT, 13);
+      const deckGrainsGeo = grainsGeometry(THREE, DECK_COUNT);
+      for (const [slot, arr] of [['aHomeA', deckSmp.pos], ['aNormA', deckSmp.nor], ['aHomeB', deckSmp.pos], ['aNormB', deckSmp.nor]]) {
+        deckGrainsGeo.attributes[slot].array.set(arr);
+      }
+      const deckGrainsMat = grainsMaterial(THREE, deckShared, colors, dpr);
+      deckGrainsMat.uniforms.uReach.value = 2.4;
+      deckGrainsMat.uniforms.uSize.value *= 1.15;
+      const deckGrains = new THREE.Points(deckGrainsGeo, deckGrainsMat);
+      deckGrains.frustumCulled = false;
+      scene.add(deckGrains);
+
       const outline = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.PlaneGeometry(deck.w - 0.6, deck.d - 0.6)),
         new THREE.LineBasicMaterial({ color: colors.grain, transparent: true }),
@@ -101,9 +144,12 @@ export default function HouseAssembly({ steps }) {
         place.updateMatrix();
         return place.matrix.clone();
       };
-      const deckMatrix = new THREE.Matrix4().makeTranslation(0, deck.h / 2, 0);
-      const whole = mergeAt(THREE, [{ geometry: deckGeo, matrix: deckMatrix }, ...pieces.map((p) => ({ geometry: geometryOf(p), matrix: finalMatrix(p) }))]);
-      const shared = erosionUniforms(THREE, 15);
+      const identity = new THREE.Matrix4();
+      const whole = mergeAt(THREE, [
+        { geometry: deckGeo, matrix: identity },
+        ...pieces.map((p) => ({ geometry: geometryOf(p), matrix: finalMatrix(p) })),
+      ]);
+      const shared = erosionUniforms(THREE, 15.5);
       shared.uRadius.value = 0.001;
       const G = shared.uGone;
       const solid = new THREE.Mesh(whole, solidMaterial(THREE, { ...shared, uBuilt: { value: 2 } }));
@@ -112,7 +158,9 @@ export default function HouseAssembly({ steps }) {
       const COUNT = small ? 14000 : 30000;
       const smp = sampleSurface(whole, COUNT, 7);
       const grainsGeo = grainsGeometry(THREE, COUNT);
-      for (const [slot, arr] of [['aHomeA', smp.pos], ['aNormA', smp.nor], ['aHomeB', smp.pos], ['aNormB', smp.nor]]) grainsGeo.attributes[slot].array.set(arr);
+      for (const [slot, arr] of [['aHomeA', smp.pos], ['aNormA', smp.nor], ['aHomeB', smp.pos], ['aNormB', smp.nor]]) {
+        grainsGeo.attributes[slot].array.set(arr);
+      }
       const grainsMat = grainsMaterial(THREE, { ...shared, uBuilt: { value: 2 } }, colors, dpr);
       grainsMat.uniforms.uReach.value = 3;
       grainsMat.uniforms.uSize.value *= 1.2;
@@ -125,53 +173,81 @@ export default function HouseAssembly({ steps }) {
       let wide = true;
       const resize = () => {
         const r = canvas.getBoundingClientRect();
-        const W = Math.max(1, r.width); const H = Math.max(1, r.height);
+        const W = Math.max(1, r.width);
+        const H = Math.max(1, r.height);
         wide = W >= 900;
         renderer.setSize(W, H, false);
         camera.aspect = W / H;
-        const dx = wide ? W * 0.17 : 0; const dy = wide ? 0 : H * 0.06;
+        const dx = wide ? W * 0.17 : 0;
+        const dy = wide ? 0 : H * 0.06;
         camera.setViewOffset(W + 2 * dx, H + 2 * dy, 0, 2 * dy, W, H);
         camera.updateProjectionMatrix();
-        grainsMat.uniforms.uScale.value = H / (2 * Math.tan((camera.fov * Math.PI) / 360)) / 2.2;
+        const ptScale = H / (2 * Math.tan((camera.fov * Math.PI) / 360)) / 2.2;
+        grainsMat.uniforms.uScale.value = ptScale;
+        deckGrainsMat.uniforms.uScale.value = ptScale;
       };
 
       // ---- one frame at time t of the cycle --------------------------------------
       let lastStep = -2;
       const draw = (t, clock) => {
-        const p = clamp01(t / BUILD_S);
-        const goneT = t - BUILD_S - HOLD_S;               // > 0 once it comes apart
+        const overallP = clamp01(t / TOTAL_BUILD_S);
+        const formF = clamp01(t / FORM_S);
+        const buildP = clamp01((t - FORM_S) / BUILD_S);
+        const goneT = t - TOTAL_BUILD_S - HOLD_S;
         const apart = goneT > 0;
 
-        // the build: deck, outline, pieces flying in
-        const d = easeOut(clamp01(p / 0.08));
-        deckMesh.position.y = deck.h / 2 - (1 - d) * 3;
-        outline.material.opacity = clamp01((p - 0.04) / 0.06) * (1 - clamp01((p - 0.3) / 0.1)) * 0.9;
+        // 1. Foundation (cimentación): fades in as particles and coalesces smoothly
+        const forming = !apart && t < FORM_S;
+        deckSolid.visible = !apart;
+        deckGrains.visible = forming;
+        if (forming) {
+          deckShared.uBuilt.value = ease(clamp01((formF - 0.18) / 0.80)) * 1.08;
+          deckGrainsMat.uniforms.uFade.value = ease(clamp01(formF / 0.28));
+          deckGrainsMat.uniforms.uLift.value = (1 - easeOut(clamp01(formF / 0.88))) * 1.7;
+          deckGrainsMat.uniforms.uTime.value = clock;
+        } else {
+          deckShared.uBuilt.value = 2;
+        }
+
+        // Chalk layout outline appears as the concrete slab finishes forming
+        outline.material.opacity = clamp01((formF - 0.72) / 0.28) * (1 - clamp01((buildP - 0.20) / 0.09)) * 0.85;
         outline.visible = !apart && outline.material.opacity > 0.01;
-        deckMesh.visible = !apart;
+
+        // 2..9. Walls, sheathing, gables, trusses, roof sheathing, windows & doors
         for (const { p: piece, m } of objects) {
           const [a, b] = piece.at;
-          const k = clamp01((p - a) / (b - a));
+          const k = t < FORM_S ? 0 : clamp01((buildP - a) / (b - a));
           m.visible = !apart && k > 0;
           if (!m.visible) continue;
           const e = easeOut(k);
-          m.position.set(piece.pos[0] + piece.from[0] * (1 - e), piece.pos[1] + piece.from[1] * (1 - e), piece.pos[2] + piece.from[2] * (1 - e));
-          m.rotation.set(piece.rx || 0, (piece.ry || 0) + (1 - e) * 0.5, 0, 'YXZ');
+          const spin = piece.spin ?? 0.5;
+          m.position.set(
+            piece.pos[0] + piece.from[0] * (1 - e),
+            piece.pos[1] + piece.from[1] * (1 - e),
+            piece.pos[2] + piece.from[2] * (1 - e),
+          );
+          m.rotation.set(piece.rx || 0, (piece.ry || 0) + (1 - e) * spin, 0, 'YXZ');
         }
 
-        // coming apart: the whole house turns to grains, which rise and fade
+        // Coming apart: the whole house turns to grains, which rise and fade to 0
         solid.visible = apart && goneT < GONE_S;
         grains.visible = apart;
         G.value = apart ? clamp01(goneT / GONE_S) * 1.15 : 0;
-        grainsMat.uniforms.uFade.value = 1 - clamp01((goneT - GONE_S * 0.6) / FADE_S);
+        grainsMat.uniforms.uFade.value = 1 - clamp01((goneT - GONE_S * 0.55) / FADE_S);
         grainsMat.uniforms.uLift.value = apart ? goneT * 1.6 : 0;
         grainsMat.uniforms.uTime.value = clock;
 
-        // the camera: over the plan, round to three-quarters, a slow orbit while
-        // it stands, and back to the start while the grains fade
-        let q = ease(p); let orbit = 0;
-        if (t > BUILD_S) orbit = (Math.min(t, BUILD_S + HOLD_S) - BUILD_S) * 0.025;
-        if (apart) { const back = ease(clamp01(goneT / (GONE_S + FADE_S))); q = 1 - back; orbit *= 1 - back; }
-        const narrow = Math.max(1, (wide ? 1.75 : 1.45) / camera.aspect); // pull back when the frame is narrow
+        // Camera: over the foundation, round to three-quarters, slow orbit while
+        // standing, and seamlessly back to the exact start while grains fade
+        let q = ease(overallP);
+        let orbit = 0;
+        if (t > TOTAL_BUILD_S) orbit = (Math.min(t, TOTAL_BUILD_S + HOLD_S) - TOTAL_BUILD_S) * 0.025;
+        if (apart) {
+          const back = ease(clamp01(goneT / (GONE_S + FADE_S)));
+          q = 1 - back;
+          orbit *= 1 - back;
+        }
+        const narrow = Math.max(1, (wide ? 1.75 : 1.45) / camera.aspect);
         const ang = 0.95 - 1.45 * q - orbit;
         const radius = narrow * ((wide ? 80 : 74) - 14 * clamp01(q * 1.4) + 8 * clamp01((q - 0.82) / 0.18));
         const height = (44 - 24 * q) * narrow;
@@ -179,19 +255,22 @@ export default function HouseAssembly({ steps }) {
         camera.lookAt(0, 5, 0);
         renderer.render(scene, camera);
 
-        const s = apart ? 4 : stepFor(p);
+        const s = apart ? 4 : stepFor(overallP);
         if (s !== lastStep) { lastStep = s; setStep(s); }
       };
 
       // ---- the clock: advances only while the section is on screen --------------
-      let t = 0; let raf = 0; let last = 0; let onScreen = false;
+      let t = 0;
+      let raf = 0;
+      let last = 0;
+      let onScreen = false;
       const frame = (now) => {
         raf = 0;
         const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
         last = now;
-        if (reduce.matches) { draw(BUILD_S, now / 1000); last = 0; return; }
+        if (reduce.matches) { draw(TOTAL_BUILD_S, now / 1000); last = 0; return; }
         t += dt;
-        if (t >= CYCLE) t = 0;
+        if (t >= CYCLE) t -= CYCLE;
         draw(t, now / 1000);
         if (onScreen && !document.hidden) raf = requestAnimationFrame(frame); else last = 0;
       };
@@ -210,14 +289,24 @@ export default function HouseAssembly({ steps }) {
 
       cleanup = () => {
         cancelAnimationFrame(raf);
-        io.disconnect(); ro.disconnect();
+        io.disconnect();
+        ro.disconnect();
         document.removeEventListener('visibilitychange', onVis);
         reduce.removeEventListener('change', onReduce);
         cache.forEach((g) => g.dispose());
-        deckGeo.dispose(); whole.dispose(); grainsGeo.dispose();
-        mat.dispose(); grainsMat.dispose(); solid.material.dispose();
-        outline.geometry.dispose(); outline.material.dispose();
-        grid.geometry.dispose(); grid.material.dispose();
+        deckGeo.dispose();
+        deckGrainsGeo.dispose();
+        whole.dispose();
+        grainsGeo.dispose();
+        mat.dispose();
+        deckSolid.material.dispose();
+        deckGrainsMat.dispose();
+        grainsMat.dispose();
+        solid.material.dispose();
+        outline.geometry.dispose();
+        outline.material.dispose();
+        grid.geometry.dispose();
+        grid.material.dispose();
         renderer.dispose();
       };
     }
