@@ -38,27 +38,47 @@ export function Nav({ home = true }) {
   );
 }
 
+const FOOT_LINKS = [
+  { title: 'Product', links: [['How it works', '/#how'], ['Features', '/#features'], ['Pricing', '/#pricing'], ['FAQ', '/#faq']] },
+  { title: 'Legal', links: [['Privacy', '/privacy'], ['Cookies', '/cookies']] },
+];
+
 export function Footer() {
+  const { user } = useAuth() || {};
   return (
     <footer className="lp-foot">
       <FooterRidge />
-      <div className="lp-wrap lp-foot__in">
-        <div className="lp-foot__brand">
+      <div className="lp-wrap lp-foot__grid">
+        <div className="lp-foot__lead">
           <Wordmark />
-          <span className="lp-foot__copy">© {new Date().getFullYear()} Nebula Estimator</span>
+          <p className="lp-foot__line">Framing takeoffs, quotes and purchasing from one set of plans.</p>
+          <a className="lp-btn lp-btn--line lp-btn--sm lp-foot__cta" href="/app">{user ? 'Open Nebula Estimator' : 'Start the 14-day trial'}</a>
         </div>
-        <nav className="lp-foot__links" aria-label="Footer">
-          <a href="/#pricing">Pricing</a>
-          <a href="/app">Sign in</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/cookies">Cookies</a>
-          <button type="button" className="lp-link" onClick={openConsent}>Cookie settings</button>
+        <nav className="lp-foot__cols" aria-label="Footer">
+          {FOOT_LINKS.map((col) => (
+            <div key={col.title} className="lp-foot__col">
+              <h2 className="lp-foot__head">{col.title}</h2>
+              <ul>
+                {col.links.map(([label, href]) => <li key={href}><a className="lp-foot__a" href={href}>{label}</a></li>)}
+                {col.title === 'Legal' ? <li><button type="button" className="lp-foot__a" onClick={openConsent}>Cookie settings</button></li> : null}
+              </ul>
+            </div>
+          ))}
+          <div className="lp-foot__col">
+            <h2 className="lp-foot__head">Account</h2>
+            <ul>
+              <li><a className="lp-foot__a" href="/app">{user ? 'Open the estimator' : 'Sign in'}</a></li>
+            </ul>
+          </div>
         </nav>
-        <a className="lp-built" href={QUASAR_URL} target="_blank" rel="noopener noreferrer">
-          <span>Built by</span>
-          <QuasarMark style={{ height: 44 }} />
-          <span className="quasar-word">QUASAR <b>DEVS</b></span>
-        </a>
+        <div className="lp-foot__base">
+          <span className="lp-foot__copy">© {new Date().getFullYear()} Nebula Estimator</span>
+          <a className="lp-built" href={QUASAR_URL} target="_blank" rel="noopener noreferrer">
+            <span>Built by</span>
+            <QuasarMark style={{ height: 36 }} />
+            <span className="quasar-word">QUASAR <b>DEVS</b></span>
+          </a>
+        </div>
       </div>
     </footer>
   );

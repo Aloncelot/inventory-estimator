@@ -283,11 +283,58 @@ html:has(.lp)::-webkit-scrollbar-thumb:hover { background-color: var(--lp-accent
 }
 .lp--forest .lp-pricing { background: color-mix(in srgb, var(--lp-ground-2) 70%, transparent); }
 
-/* the backdrop itself */
-.lp-forest { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; pointer-events: none; opacity: 0; transition: opacity 900ms var(--lp-ease); }
+/* the backdrop itself: multi-plane aerial conifer photography + GPU scroll parallax */
+.lp-forest {
+  position: fixed; inset: 0; z-index: 0;
+  width: 100%; height: 100%; display: block;
+  overflow: hidden; pointer-events: none;
+  background: var(--lp-ground);
+  opacity: 0; transition: opacity 900ms var(--lp-ease);
+}
 .lp-forest.is-ready { opacity: 1; }
+.lp-forest__plane {
+  position: absolute; inset: -15% -9%;
+  background-image: url("/landing/forest-canopy.webp");
+  background-size: cover;
+  background-position: 50% 38%;
+  background-repeat: no-repeat;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.lp-forest__far {
+  transform-origin: 50% 22%;
+}
+.lp-forest__mid {
+  transform-origin: 50% 52%;
+  mask-image: linear-gradient(180deg, transparent 15%, rgba(0, 0, 0, 0.72) 23%, #000 32%, #000 66%, transparent 82%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 15%, rgba(0, 0, 0, 0.72) 23%, #000 32%, #000 66%, transparent 82%);
+}
+.lp-forest__mist {
+  position: absolute; inset: -12% -14%;
+  pointer-events: none;
+  will-change: transform;
+  background:
+    radial-gradient(58% 16% at 48% 30%, rgba(182, 198, 195, 0.20), transparent 76%),
+    radial-gradient(46% 14% at 68% 36%, rgba(163, 181, 176, 0.16), transparent 74%),
+    radial-gradient(52% 15% at 28% 33%, rgba(163, 181, 176, 0.13), transparent 75%);
+}
+.lp-forest__near {
+  transform-origin: 50% 88%;
+  mask-image: radial-gradient(76% 68% at 48% 102%, #000 76%, rgba(0, 0, 0, 0.55) 89%, transparent 100%);
+  -webkit-mask-image: radial-gradient(76% 68% at 48% 102%, #000 76%, rgba(0, 0, 0, 0.55) 89%, transparent 100%);
+}
+.lp-forest__scrim {
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(96% 86% at 62% 46%, rgba(12, 16, 14, 0.04) 34%, rgba(10, 15, 13, 0.50) 100%),
+    linear-gradient(180deg, rgba(10, 15, 16, 0.68) 0%, rgba(12, 19, 20, 0.32) 19%, rgba(11, 17, 15, 0.16) 46%, rgba(10, 15, 13, 0.46) 82%, rgba(10, 14, 12, 0.72) 100%);
+}
 .lp--forest > main, .lp--forest > .lp-foot { position: relative; z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .lp-forest { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-forest { transition: none; }
+  .lp-forest__plane, .lp-forest__mist { will-change: auto; }
+}
 
 /* ---- features ------------------------------------------------------------------ */
 .lp-fgroup { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px; padding: 40px 0; border-top: 1px solid var(--lp-rule); }
@@ -358,38 +405,78 @@ html:has(.lp)::-webkit-scrollbar-thumb:hover { background-color: var(--lp-accent
 .lp-close h2 { font-size: clamp(3rem, 7vw, 6.5rem); max-width: 16ch; }
 
 /* ---- footer ------------------------------------------------------------------------------------ */
-.lp-foot { border-top: 1px solid var(--lp-rule); background: var(--lp-ground-2); color: var(--lp-ink-2); font-size: 15px; }
-.lp-foot__in { display: flex; flex-wrap: wrap; align-items: center; gap: 24px 40px; padding-block: 36px; }
-.lp-foot__brand { display: grid; gap: 8px; }
+.lp-foot { color: var(--lp-ink-2); font-size: 15px; }
+/* ---- footer layout: an asymmetric grid. The lead (wordmark, one line, the trial)
+   takes the wide left side; three short link columns sit to the right; the
+   copyright and Built by run along the base. One column under 768px. */
+.lp-foot__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 48px clamp(32px, 6vw, 96px);
+  padding-block: clamp(40px, 5vw, 64px) 28px;
+}
+.lp-foot__lead { display: grid; align-content: start; justify-items: start; gap: 18px; }
+.lp-foot .lp-foot__line {
+  margin: 0;
+  max-width: 22ch;
+  font-family: var(--lp-f-display);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--lp-ink);
+}
+.lp-foot__cta { margin-top: 6px; }
+.lp-foot__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-content: start; }
+.lp-foot .lp-foot__head { margin: 0 0 14px; letter-spacing: 0; line-height: 1.3; font-family: var(--lp-f-body); font-size: var(--lp-fs-s); font-weight: 500; color: var(--lp-ink-3); }
+.lp-foot__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+/* links: the underline grows from the left (transform only); a press nudges in */
+.lp-foot__a {
+  position: relative; display: inline-block;
+  padding: 2px 0; border: 0; background: none; font: inherit; color: var(--lp-ink-2);
+  text-decoration: none; cursor: pointer;
+  transition: color 160ms var(--lp-ease), transform 120ms var(--lp-ease);
+}
+.lp-foot__a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: var(--lp-ridge-far); transform: scaleX(0); transform-origin: left;
+  transition: transform 220ms var(--lp-ease);
+}
+.lp-foot__a:hover { color: var(--lp-ink); }
+.lp-foot__a:hover::after { transform: scaleX(1); background: var(--lp-sage); }
+.lp-foot__a:active, .lp-foot__cta:active, .lp-built:active { transform: scale(0.98); }
+.lp-foot__a:focus-visible, .lp-built:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 3px; border-radius: 2px; }
+.lp-foot__base {
+  grid-column: 1 / -1;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px;
+  padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--lp-ridge-far) 70%, transparent);
+}
 .lp-foot__copy { color: var(--lp-ink-3); font-size: var(--lp-fs-s); }
-.lp-foot__links { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-left: auto; }
-.lp-foot__links a { text-decoration: none; transition: color 160ms var(--lp-ease); }
-.lp-foot__links a:hover, .lp-foot__links .lp-link:hover { color: var(--lp-ink); }
-.lp-foot__links .lp-link { text-decoration: none; }
-.lp-built { display: inline-flex; align-items: center; gap: 12px; padding-left: 24px; border-left: 1px solid var(--lp-rule-2); text-decoration: none; }
-.lp-built .quasar-word { font-size: 17px; color: var(--lp-ink); }
-@media (max-width: 720px) {
-  .lp-foot__links { margin-left: 0; }
-  .lp-built { padding-left: 0; border-left: 0; width: 100%; }
+.lp-built { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--lp-ink-3); font-size: var(--lp-fs-s); transition: transform 120ms var(--lp-ease); }
+.lp-built .quasar-word { font-size: 16px; color: var(--lp-ink); }
+@media (max-width: 767px) {
+  .lp-foot__grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .lp-foot__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-foot__a, .lp-foot__a::after, .lp-built { transition: none; }
 }
 
-/* ---- the footer: solid dark green under a band of drifting mountains ------------
+/* ---- the footer: cold boreal spruce & blue-slate mountains matching ForestBackdrop ----
    FooterRidge.jsx draws four 2D layers; each slides one tile (1800px) to the
-   left and starts over, slower the farther back it is. The near ridge is the
-   footer's own green, so the mountains grow out of it. */
+   left and starts over, slower the farther back it is. The near ridge shares
+   the footer's dark spruce-slate ground, so the mountains grow out of it. */
 :root {
-  --lp-foot-green: #0e1813;
-  --lp-ridge-sky-top: #0b1310;
-  --lp-ridge-sky-low: #22332d;
-  --lp-ridge-far: #33473e;
-  --lp-ridge-mid: #1f2f28;
-  --lp-ridge-cloud: #a3b5b0;
-  --lp-ridge-milky: #b6c6c3;
-  --lp-ridge-milky-core: #e8e4cf;
-  --lp-ridge-star: #eef2ea;
+  --lp-foot-green: #101614;
+  --lp-ridge-sky-top: #0b1013;
+  --lp-ridge-sky-mid: #152028;
+  --lp-ridge-sky-low: #23323d;
+  --lp-ridge-far: #2f404b;
+  --lp-ridge-mid: #1b2629;
+  --lp-ridge-cloud: #9bb1c2;
+  --lp-ridge-star: #e5eef5;
 }
 .lp-foot, .lp--forest .lp-foot {
-  border-top: 1px solid var(--lp-ridge-far); /* the farthest ridge's tone: where the page meets the footer */
+  border-top: 1px solid color-mix(in srgb, var(--lp-ridge-far) 65%, transparent);
   background: var(--lp-foot-green);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -398,7 +485,7 @@ html:has(.lp)::-webkit-scrollbar-thumb:hover { background-color: var(--lp-accent
   position: relative;
   height: 190px;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--lp-ridge-sky-top), var(--lp-ridge-sky-low) 78%);
+  background: linear-gradient(180deg, var(--lp-ridge-sky-top) 0%, var(--lp-ridge-sky-mid) 52%, var(--lp-ridge-sky-low) 86%);
 }
 .lp-ridge__layer {
   position: absolute; left: 0; bottom: 0;
@@ -408,17 +495,32 @@ html:has(.lp)::-webkit-scrollbar-thumb:hover { background-color: var(--lp-accent
 }
 @keyframes lp-ridge-drift { to { transform: translateX(-1800px); } }
 .lp-ridge__sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.lp-ridge__glow { fill: var(--lp-ridge-milky); opacity: 0.2; }
-.lp-ridge__core { fill: var(--lp-ridge-milky-core); opacity: 0.18; }
-.lp-ridge__lane { fill: var(--lp-ridge-sky-top); opacity: 0.55; }
 .lp-ridge__stars { fill: var(--lp-ridge-star); }
+.lp-ridge__star-twinkle {
+  opacity: var(--st-o, 0.5);
+  animation: lp-star-twinkle var(--st-dur, 14s) ease-in-out var(--st-delay, 0s) infinite;
+}
+@keyframes lp-star-twinkle {
+  0%, 60%, 100% { opacity: var(--st-o, 0.5); }
+  74% { opacity: var(--st-lo, 0.12); }
+  88% { opacity: var(--st-hi, 0.95); }
+}
+.lp-ridge__meteor {
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transform-box: view-box;
+  will-change: transform, opacity;
+}
 .lp-ridge__far { fill: var(--lp-ridge-far); }
 .lp-ridge__mid { fill: var(--lp-ridge-mid); }
 .lp-ridge__near { fill: var(--lp-foot-green); }
 .lp-ridge__cloud { fill: var(--lp-ridge-cloud); }
-.lp-ridge__cloud.is-far { opacity: 0.10; }
+.lp-ridge__cloud.is-far { opacity: 0.09; }
 @media (max-width: 720px) { .lp-ridge { height: 150px; } }
-@media (prefers-reduced-motion: reduce) { .lp-ridge__layer { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-ridge__layer, .lp-ridge__star-twinkle { animation: none; }
+}
 
 /* ---- cookie notice ------------------------------------------------------------------------------- */
 .lp-consent {
